@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SAP ECC → S/4HANA 知识站</title>
+<style>
+:root{--blue:#0a6ed1;--dark:#0b2a4a;--bg:#f4f7fb;--line:#d7e3f0;--muted:#5a6b7d}
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:#1c2b3a;line-height:1.7}
+nav{position:sticky;top:0;background:rgba(255,255,255,.95);border-bottom:1px solid var(--line);z-index:10;overflow-x:auto;white-space:nowrap;padding:10px 16px}
+nav a{color:var(--blue);text-decoration:none;margin-right:18px;font-size:14px;font-weight:600}
+.hero{background:linear-gradient(135deg,var(--dark),var(--blue));color:#fff;padding:48px 20px 40px;text-align:center}
+.hero h1{margin:0 0 10px;font-size:clamp(24px,5vw,38px)}
+.hero p{margin:4px auto;max-width:760px;opacity:.92}
+.badge{display:inline-block;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.4);border-radius:999px;padding:3px 14px;font-size:13px;margin-top:14px}
+main{max-width:980px;margin:0 auto;padding:24px 16px 60px}
+section{margin-top:36px}h2{color:var(--dark);border-left:5px solid var(--blue);padding-left:12px;font-size:22px}
+h3{color:var(--dark);margin:0 0 8px;font-size:17px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px;margin:14px 0;box-shadow:0 1px 4px rgba(11,42,74,.05)}
+.tblwrap{overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:14px}
+th{background:var(--blue);color:#fff;text-align:left;padding:10px 12px}
+td{border-top:1px solid var(--line);padding:10px 12px;vertical-align:top}
+tr:nth-child(even) td{background:#f7fafd}
+.src{font-size:13px;color:var(--muted);margin-top:10px}
+.src a{color:var(--blue);word-break:break-all}
+.tag{display:inline-block;background:#e8f2fc;color:var(--blue);border-radius:6px;padding:1px 8px;font-size:12px;font-weight:700;margin-right:6px}
+.warn{background:#fff8e6;border:1px solid #f0d48a;border-radius:12px;padding:16px 20px;margin:14px 0}
+footer{max-width:980px;margin:0 auto;padding:0 16px 50px;color:var(--muted);font-size:13px}
+footer li{margin:6px 0;word-break:break-all}
+footer a{color:var(--blue)}
+</style>
+</head>
+<body>
+<nav>
+<a href="#overview">总览对照</a><a href="#co">CO 模块专题</a><a href="#others">FI / MM / SD</a><a href="#myths">常见误解</a><a href="#sources">来源清单</a>
+</nav>
+<header class="hero">
+<h1>SAP ECC → S/4HANA 知识站</h1>
+<p>面向制造企业财务团队（FP&amp;A / 成本会计）的迁移科普：ECC 的做法与 S/4HANA 的做法逐项对照，先讲清概念，再谈操作。</p>
+<span class="badge">数据源：SAP 官方文档 help.sap.com · SAP Community 官方博客 · 每节附出处链接</span>
+</header>
+<main>
+
+<section id="overview">
+<h2>一、总览对照表</h2>
+<div class="tblwrap"><table>
+<tr><th style="width:18%">维度</th><th style="width:36%">SAP ECC</th><th>SAP S/4HANA</th></tr>
+<tr><td><b>数据库</b></td><td>可运行于多种传统数据库</td><td>完全构建于 SAP HANA 内存平台，应用针对 HANA 优化：移除汇总表（aggregates）、缩小数据足迹</td></tr>
+<tr><td><b>财务数据模型</b></td><td>FI、CO、AA、物料账各有行项目表与汇总表，模块间需要对账</td><td>统一日记账（Universal Journal，表 ACDOCA）一张表容纳 FI、FI-AA、CO 的全部行项目凭证；汇总表与索引表被同名 HANA 视图替代</td></tr>
+<tr><td><b>成本要素</b></td><td>初级/次级成本要素是 CO 独立主数据，与总账科目分开维护</td><td>全部成本要素成为科目表的一部分，即成本要素就是总账科目（G/L Account）</td></tr>
+<tr><td><b>获利分析</b></td><td>主流做法是 costing-based CO-PA（值字段）</td><td>SAP 推荐 account-based CO-PA，即 Margin Analysis，集成在统一日记账中；costing-based 仍可启用，但新功能只投向 Margin Analysis</td></tr>
+<tr><td><b>物料估价</b></td><td>物料账（Material Ledger）可选启用</td><td>物料账对物料估价为强制（Simplification Item：Material Ledger Obligatory for Material Valuation）；实际成本（Actual Costing）仍为可选激活</td></tr>
+<tr><td><b>客户/供应商主数据</b></td><td>客户主数据与供应商主数据两套对象模型</td><td>业务伙伴（Business Partner）为强制目标模型，BP 事务是创建/修改/显示业务伙伴、客户、供应商的统一入口；迁移前须完成 CVI（客户/供应商集成）转换</td></tr>
+<tr><td><b>物料凭证</b></td><td>凭证头与行项目分表存储</td><td>去规范化单表 MATDOC 同时包含原凭证头与行项目数据及附加属性，物料凭证数据只存于 MATDOC，库存数量实时计算</td></tr>
+<tr><td><b>用户界面</b></td><td>以 SAP GUI 事务码操作为主</td><td>推荐入口为 SAP Fiori（Launchpad + 按角色组织的 App，浏览器或 SAP Business Client 访问）；机器学习、部分新流程（如需求驱动 MRP、集团报表）仅在 Fiori 中提供</td></tr>
+<tr><td><b>计划数据</b></td><td>CO 计划存于经典计划表</td><td>1610 起计划结果可存入 ACDOCP（结构与 ACDOCA 相同）；新的分析类 Fiori App 只读 ACDOCP，不读经典计划表</td></tr>
+</table></div>
+<p class="src">来源：SAP Conversion Guide（HANA 平台与 Fiori）<a href="https://help.sap.com/doc/2b87656c4eee4284a5eb8976c0fe88fc/1709%20000/en-us/conv_op1709.pdf">help.sap.com</a>；Migration to SAP S/4HANA Finance（ACDOCA）<a href="http://help.sap.com/doc/d7bf6052e7d1ea5fe10000000a423f68/3.6/en-US/872f6152b82bf35fe10000000a423f68.html">help.sap.com</a>；Central Finance 文档（成本要素即总账科目）<a href="https://help.sap.com/doc/4857c0540cf5ef05e10000000a4450e5/3.6/en-US/9354c0540cf5ef05e10000000a4450e5.html">help.sap.com</a>；Simplification List 1610（物料账强制）<a href="https://help.sap.com/doc/pdfa4322f56824ae221e10000000a4450e5/1610 001/en-US/SIMPL_OP1610_FPS01.pdf">help.sap.com</a>；Business Partner Conversion Activities<a href="https://help.sap.com/doc/f2ca09fbcb444d0c906dedacc1775288/1610/en-US/loiocef3a8570239a30be10000000a44147b.pdf">help.sap.com</a>；Conversion Guide 1511 FPS02（MATDOC）<a href="https://help.sap.com/doc/pdfe68bfa55e988410ee10000000a441470/1511%20002/en-US/CONV_OP1511_FPS02.pdf">help.sap.com</a>；Fiori 引入最佳实践<a href="https://help.sap.com/doc/9bd4f94160354d919acac1e7253c646c/1.0/en-US/FIORI_CONV.pdf">help.sap.com</a>；SAP Community 控制专题（ACDOCP）<a href="https://community.sap.com/t5/enterprise-resource-planning-blog-posts-by-sap/what-you-should-know-about-controlling-in-sap-s-4hana-part-2/ba-p/13473973">community.sap.com</a></p>
+</section>
+
+<section id="co">
+<h2>二、CO 模块专题（成本会计重点）</h2>
+
+<div class="card">
+<h3><span class="tag">CO-1</span>统一日记账 ACDOCA 对 CO 的影响</h3>
+<p><b>ECC 做法：</b>CO 行项目存于 COEP、汇总存于 COSP/COSS 等表，CO 报表大量基于汇总表；FI 与 CO 分别记账、事后对账。</p>
+<p><b>S/4 做法：</b>FI、CO、AA、物料账凭证合并为一张统一日记账 ACDOCA，一个凭证号贯穿各组件；原 COEP、COSP、COSS 被同名兼容视图（compatibility views）替代，视图在 ACDOCA 上实时聚合，老报表因此继续可用；汇总概念被消除，FI 与 CO 之间的对账需求随之消除，CO Fiori App 同样直接基于统一日记账。</p>
+<p class="src">来源：<a href="https://community.sap.com/t5/blogs/blogarticleprintpage/blog-id/erp-blog-sap/article-id/34216">SAP Community《What you should know about controlling in SAP S/4HANA》Part 1</a>；<a href="http://help.sap.com/doc/d7bf6052e7d1ea5fe10000000a423f68/3.6/en-US/872f6152b82bf35fe10000000a423f68.html">SAP Help：Migration to SAP S/4HANA Finance</a></p>
+</div>
+
+<div class="card">
+<h3><span class="tag">CO-2</span>成本要素 = 总账科目</h3>
+<p><b>ECC 做法：</b>次级成本要素只存在于 CO，用于内部分摊、作业分配等，不进总账。</p>
+<p><b>S/4 做法：</b>全部成本要素都是科目表的一部分，成本要素即总账科目；CO 内部过账也写入统一日记账。注意一个细节差异：ECC 中成本要素属性可按有效期维护，总账科目则没有时间依赖性，迁移时需要提前规划科目设计。</p>
+<p class="src">来源：<a href="https://help.sap.com/doc/a9616f4a29354fc297c58499b754e3f8/1909.latest/en-US/loio4857c0540cf5ef05e10000000a4450e5.pdf">SAP Help：Central Finance（1909）</a></p>
+</div>
+
+<div class="card">
+<h3><span class="tag">CO-3</span>物料账与实际成本（Material Ledger / Actual Costing）</h3>
+<p><b>ECC 做法：</b>物料账可选；不用物料账的工厂，物料估价只靠标准价/移动平均价。</p>
+<p><b>S/4 做法：</b>物料账对物料估价变为强制，物料估价统一在物料账中进行，支持多币种并行实时估价；实际成本（Actual Costing）仍是可选激活功能——激活后，期内收集采购、生产、转储等全部货物移动的差异，期末计算实际价格，并据此重估消耗（如 COGS）与期末库存。物料价格分析事务 CKM3/CKM3N 已重构，数据改读 MLDOC、MLDOCCCS 等新表；迁移前期间的数据需用 CKM3OLD 查看。转换前若已激活实际成本，须先完成全部物料账成本运行（CKMLCP 等），转换后不能再修改转换前创建的成本运行。</p>
+<p class="src">来源：<a href="https://help.sap.com/doc/pdfa4322f56824ae221e10000000a4450e5/1610 001/en-US/SIMPL_OP1610_FPS01.pdf">SAP Help：Simplification List 1610（物料账强制条目）</a>；<a href="https://community.sap.com/t5/enterprise-resource-planning-blog-posts-by-sap/actual-costing-in-sap-s-4hana-cloud-public-edition/ba-p/14199071">SAP Community（SAP 官方博客）：Actual Costing</a>；<a href="https://help.sap.com/docs/SUPPORT_CONTENT/ficontrolling/3361879572.html">SAP Help：CKM3 in S/4HANA</a>；<a href="https://help.sap.com/doc/edcc63d92ac846b19071559be024ce0d/docsum20.25/en-US/doconv_sum20_s4hana.pdf">SAP Help：Downtime-Optimized Conversion Guide（物料账限制）</a></p>
+</div>
+
+<div class="card">
+<h3><span class="tag">CO-4</span>CO-PA：从 costing-based 到 Margin Analysis</h3>
+<p><b>ECC 做法：</b>多数企业选 costing-based CO-PA，因为它能按成本组件拆分 COGS、按差异类别出生产差异报表；代价是值字段与总账科目不对齐，与总账对账困难。</p>
+<p><b>S/4 做法：</b>SAP 以 account-based CO-PA 为基础建成 Margin Analysis，集成在统一日记账中，收入与 COGS 过账时即自动归属到获利能力段维度，无需对账且保留财务审计轨迹；SAP 推荐在实施/升级 S/4HANA Finance 时激活 account-based CO-PA。costing-based CO-PA 在 S/4 中仍可使用，但不再获得新功能，数据仍存独立表、与总账对账依然困难；产品路线图上后续改进只投向 Margin Analysis。</p>
+<p class="src">来源：<a href="https://community.sap.com:443/t5/enterprise-resource-planning-blogs-by-members/profitability-analysis-in-sap-s-4hana-and-subsequently-in-central-finance/ba-p/13403841">SAP Community：Profitability Analysis in SAP S/4HANA</a>；<a href="https://community.sap.com:443/t5/enterprise-resource-planning-blog-posts-by-sap/what-you-should-know-about-controlling-in-sap-s-4hana-part-1/bc-p/13443889">SAP Community（SAP 官方博客）：Controlling in S/4HANA Part 1</a>；<a href="https://community.sap.com/t5/enterprise-resource-planning-blog-posts-by-members/margin-analysis-co-pa-in-sap-s-4hana/ba-p/13547660">SAP Community：Margin Analysis (CO-PA) in SAP S/4HANA</a></p>
+</div>
+
+<div class="card">
+<h3><span class="tag">CO-5</span>成本组件拆分与 COGS 拆分</h3>
+<p><b>ECC 做法：</b>COGS 的成本组件构成主要在 costing-based CO-PA 的值字段里看，总账 COGS 科目只有一个总数。</p>
+<p><b>S/4 做法：</b>COGS Split 功能在发货过账时按成本组件结构把 COGS 拆分到多个总账科目（依据标准成本估算的成本组件权重），并生成拆分凭证；1809 起还支持按实际成本拆分期末 COGS 重估金额。成本组件拆分本身把成本分解为材料、各类生产作业、制造费用等组件，实际成本与产品成本计划共用同一套成本组件结构。</p>
+<p class="src">来源：<a href="https://community.sap.com/t5/enterprise-resource-planning-blogs-by-sap/efficiently-splitting-the-cost-of-goods-sold-with-sap-s-4hana-cloud-public/ba-p/13562167">SAP Community（SAP 官方博客）：Splitting COGS</a>；<a href="https://community.sap.com/t5/enterprise-resource-planning-blogs-by-members/enhancements-in-splitting-the-cost-of-goods-sold-in-s-4hana-1809/ba-p/13389276">SAP Community：COGS Split 1809 增强</a>；<a href="https://community.sap.com/t5/enterprise-resource-planning-blog-posts-by-sap/actual-costing-in-sap-s-4hana-cloud-public-edition/ba-p/14199071">SAP Community（SAP 官方博客）：Actual Costing（成本组件拆分）</a></p>
+</div>
+
+<div class="card">
+<h3><span class="tag">CO-6</span>标准成本发布：逻辑延续</h3>
+<p>标准成本估算的核心逻辑在 S/4 中延续 ECC：标记（marking）把估算结果写入物料主数据的未来标准价、不影响库存价值；发布（release）后未来标准价成为当前标准价，有库存时库存价值随之调整并生成财务凭证；同一期间内一个物料只能发布一次。标准价由标准成本估算计算、发布时写入物料主数据，计划期内应保持稳定。</p>
+<div class="warn"><b>待官方来源核实：</b>标准成本发布在 S/4 中是否有事务/界面层面的具体变化（如 Fiori App 替代），本站暂未找到 SAP 官方文档明确说明，不做猜测，核实后补充。</div>
+<p class="src">来源：<a href="https://help.sap.com/erp_sfi_addon10/helpdata/en/7e/cb88ca43a311d189ee0000e81ddfac/content.htm">SAP Help：Releasing Standard Cost Estimates</a>；<a href="https://help.sap.com/erp_sfi_addon10/helpdata/en/7e/cb888943a311d189ee0000e81ddfac/content.htm">SAP Help：Marking Standard Cost Estimates</a>；<a href="https://help.sap.com/docs/SAP_ERP/92419cca24534eaebb91b731261d911a/9c94d7531a4d414de10000000a174cb4.html">SAP Help：Price Fields and Valuation Data</a></p>
+</div>
+
+<div class="card">
+<h3><span class="tag">CO-7</span>月结与分摊：Universal Allocation</h3>
+<p><b>ECC 做法：</b>分摊靠多个事务分别维护周期（分配/分摊各有入口），不能选择分摊的账本，多账本要维护多套周期。</p>
+<p><b>S/4 做法：</b>Universal Allocation 用 Fiori App「Manage Allocations」统一创建、运行、查看分摊，计划与实际在同一环境；分摊过账直接更新统一日记账；支持多币种分摊（各币种金额平衡，ECC 做不到）；创建周期时可选择账本，一套周期可在不同平行账本执行。注意：Universal Allocation 只支持 account-based CO-PA 的获利能力段分摊，costing-based 周期仍需用经典事务。</p>
+<p class="src">来源：<a href="https://community.sap.com/t5/enterprise-resource-planning-blogs-by-sap/allocations-universal-allocation/bc-p/13507408">SAP Community（SAP 官方博客）：Allocations &amp; Universal Allocation</a>；<a href="https://community.sap.com/t5/financial-management-blog-posts-by-members/s-4hana-margin-analysis-implementation-running-in-parallel-with-costing/ba-p/14531139">SAP Community：Margin Analysis 与 costing-based 并行实施（Universal Allocation 限制）</a></p>
+</div>
+
+<div class="card">
+<h3><span class="tag">CO-8</span>计划数据 ACDOCP</h3>
+<p><b>ECC 做法：</b>成本中心、订单、项目计划用经典事务写入经典计划表。</p>
+<p><b>S/4 做法：</b>1610 起计划结果可存入与 ACDOCA 同结构的 ACDOCP；经典计划事务（如成本中心计划）仍可继续使用，但写的是经典表，而新的分析类 Fiori App 只读 ACDOCP——计划数据存哪张表，直接决定新报表里能不能看到计划数。生产/流程订单的计划数据是例外：保存订单时除经典表外也写入 ACDOCP。</p>
+<p class="src">来源：<a href="https://community.sap.com/t5/enterprise-resource-planning-blog-posts-by-sap/what-you-should-know-about-controlling-in-sap-s-4hana-part-2/ba-p/13473973">SAP Community（SAP 官方博客）：Controlling in S/4HANA Part 2（计划）</a></p>
+</div>
+</section>
+
+<section id="others">
+<h2>三、FI / MM / SD 简要变化</h2>
+<div class="card">
+<h3>FI：一个凭证号，一本账</h3>
+<p>S/4 中总账、CO、资产、物料账只写一张日记账，一个凭证号即可满足业务需要；凭证由表头（BKPF）与行项目（ACDOCA）组成，凭证号遵循财务的法定规则（依赖会计年度与公司代码）。S/4 的总账基于新总账（FI-GL (New)）结构，支持账本（ledger）与凭证拆分（document splitting）。</p>
+<p class="src">来源：<a href="https://help.sap.com/docs/SUPPORT_CONTENT/fiaccounting/3361880806.html">SAP Help：Document Types and Number Range Objects in New GL</a>；<a href="http://help.sap.com/doc/d7bf6052e7d1ea5fe10000000a423f68/3.6/en-US/872f6152b82bf35fe10000000a423f68.html">SAP Help：Migration to SAP S/4HANA Finance</a></p>
+</div>
+<div class="card">
+<h3>MM：MATDOC 与业务伙伴</h3>
+<p>库存管理数据模型简化：物料凭证头与行项目合并进单表 MATDOC，库存数量实时计算；供应商主数据统一走业务伙伴（BP），迁移前所有客户与供应商（含带删除标记的）都必须经 CVI 转换为业务伙伴。</p>
+<p class="src">来源：<a href="https://help.sap.com/doc/pdfe68bfa55e988410ee10000000a441470/1511%20002/en-US/CONV_OP1511_FPS02.pdf">SAP Help：Conversion Guide 1511 FPS02</a>；<a href="https://help.sap.com/doc/f2ca09fbcb444d0c906dedacc1775288/1610/en-US/loiocef3a8570239a30be10000000a44147b.pdf">SAP Help：Business Partner Conversion Activities</a></p>
+</div>
+<div class="card">
+<h3>SD：收入与 COGS 实时进 Margin Analysis</h3>
+<p>发货确认 COGS、减少库存，COGS 拆分把金额按成本组件分到不同总账科目以支撑 account-based Margin Analysis；收入与 COGS 过账时自动归属到获利能力段维度（产品、客户、销售组织等），边际分析报表与总账天然一致。客户主数据同样统一走业务伙伴。</p>
+<p class="src">来源：<a href="https://community.sap.com/t5/enterprise-resource-planning-blog-posts-by-sap/product-costing-across-sap-s-4hana-cloud-public-edition-integration-with/ba-p/14528247">SAP Community（SAP 官方博客）：Product Costing 集成（SD/FI 连接）</a>；<a href="https://community.sap.com/t5/enterprise-resource-planning-blog-posts-by-members/margin-analysis-co-pa-in-sap-s-4hana/ba-p/13547660">SAP Community：Margin Analysis (CO-PA) in SAP S/4HANA</a></p>
+</div>
+</section>
+
+<section id="myths">
+<h2>四、常见误解 / 注意事项</h2>
+<div class="card">
+<h3>误解 1：「S/4 只是换了个数据库，操作不变」</h3>
+<p>不对。数据模型是重构的：统一日记账、物料账强制、业务伙伴强制、MATDOC 单表，都是 Simplification List 中的强制变更项；每个简化项都对应一个 SAP Note，说明转换前后的业务与技术步骤。项目早期应运行 SAP Readiness Check 拿到与本系统相关的简化项清单。</p>
+<p class="src">来源：<a href="https://help.sap.com/doc/2b87656c4eee4284a5eb8976c0fe88fc/1610%20000/en-US/CONV_OP1610.pdf">SAP Help：Conversion Guide for SAP S/4HANA</a>；<a href="https://help.sap.com/doc/49908826699d4fcab6fe550bed34ac8f/2023/en-US/UPGR_PE2023.pdf">SAP Help：Upgrade Guide（Simplification Item Catalog / Readiness Check）</a></p>
+</div>
+<div class="card">
+<h3>误解 2：「costing-based CO-PA 在 S/4 被取消了」</h3>
+<p>没有取消，仍可激活使用；但它不再获得新功能、数据仍在独立表、与总账对账依然困难，SAP 的推荐与路线图都在 Margin Analysis 一侧。新实施应直接选 Margin Analysis；存量 costing-based 的历史数据没有官方迁移路径，这一点要在项目规划时提前考虑。</p>
+<p class="src">来源：<a href="https://community.sap.com:443/t5/enterprise-resource-planning-blogs-by-members/profitability-analysis-in-sap-s-4hana-and-subsequently-in-central-finance/ba-p/13403841">SAP Community：Profitability Analysis in SAP S/4HANA</a>；<a href="https://community.sap.com/t5/enterprise-resource-planning-blog-posts-by-members/margin-analysis-co-pa-in-sap-s-4hana/ba-p/13547660">SAP Community：Margin Analysis (CO-PA) in SAP S/4HANA</a></p>
+</div>
+<div class="card">
+<h3>误解 3：「物料账强制 = 必须上实际成本」</h3>
+<p>两者不是一回事：强制的是物料账作为物料估价的基础；实际成本（Actual Costing）是物料账之上的可选功能，工厂可不激活——未激活实际成本的工厂，CKM3 会跳转到价格历史视图。是否激活实际成本是业务决策，不是系统强制。</p>
+<p class="src">来源：<a href="https://help.sap.com/docs/SUPPORT_CONTENT/ficontrolling/3361879572.html">SAP Help：CKM3 in S/4HANA</a>；<a href="https://help.sap.com/doc/pdfa4322f56824ae221e10000000a4450e5/1610 001/en-US/SIMPL_OP1610_FPS01.pdf">SAP Help：Simplification List 1610</a></p>
+</div>
+<div class="card">
+<h3>注意事项：经典计划事务与新报表的数据断层</h3>
+<p>经典计划事务继续写经典表，新分析 App 只读 ACDOCP。若月结/预算报表切到 Fiori 分析 App 而计划仍用经典事务录入，报表里计划数会缺失——迁移时需同步规划计划数据的落点。</p>
+<p class="src">来源：<a href="https://community.sap.com/t5/enterprise-resource-planning-blog-posts-by-sap/what-you-should-know-about-controlling-in-sap-s-4hana-part-2/ba-p/13473973">SAP Community（SAP 官方博客）：Controlling in S/4HANA Part 2</a></p>
+</div>
+</section>
+</main>
+
+<footer id="sources">
+<h2 style="font-size:18px">来源清单（全部为 SAP 官方来源）</h2>
+<ol>
+<li>SAP Help — Migration to SAP S/4HANA Finance：<a href="http://help.sap.com/doc/d7bf6052e7d1ea5fe10000000a423f68/3.6/en-US/872f6152b82bf35fe10000000a423f68.html">help.sap.com</a></li>
+<li>SAP Help — Conversion Guide for SAP S/4HANA 1709：<a href="https://help.sap.com/doc/2b87656c4eee4284a5eb8976c0fe88fc/1709%20000/en-us/conv_op1709.pdf">help.sap.com</a></li>
+<li>SAP Help — Conversion Guide for SAP S/4HANA（1610）：<a href="https://help.sap.com/doc/2b87656c4eee4284a5eb8976c0fe88fc/1610%20000/en-US/CONV_OP1610.pdf">help.sap.com</a></li>
+<li>SAP Help — Conversion Guide 1511 FPS02（MATDOC）：<a href="https://help.sap.com/doc/pdfe68bfa55e988410ee10000000a441470/1511%20002/en-US/CONV_OP1511_FPS02.pdf">help.sap.com</a></li>
+<li>SAP Help — Simplification List for SAP S/4HANA 1610 FPS01：<a href="https://help.sap.com/doc/pdfa4322f56824ae221e10000000a4450e5/1610 001/en-US/SIMPL_OP1610_FPS01.pdf">help.sap.com</a></li>
+<li>SAP Help — Business Partner Conversion Activities：<a href="https://help.sap.com/doc/f2ca09fbcb444d0c906dedacc1775288/1610/en-US/loiocef3a8570239a30be10000000a44147b.pdf">help.sap.com</a></li>
+<li>SAP Help — Central Finance：<a href="https://help.sap.com/doc/4857c0540cf5ef05e10000000a4450e5/3.6/en-US/9354c0540cf5ef05e10000000a4450e5.html">help.sap.com</a></li>
+<li>SAP Help — Central Finance（1909，成本要素即总账科目）：<a href="https://help.sap.com/doc/a9616f4a29354fc297c58499b754e3f8/1909.latest/en-US/loio4857c0540cf5ef05e10000000a4450e5.pdf">help.sap.com</a></li>
+<li>SAP Help — CKM3 in S/4HANA：<a href="https://help.sap.com/docs/SUPPORT_CONTENT/ficontrolling/3361879572.html">help.sap.com</a></li>
+<li>SAP Help — Document Types and Number Range Objects in New GL：<a href="https://help.sap.com/docs/SUPPORT_CONTENT/fiaccounting/3361880806.html">help.sap.com</a></li>
+<li>SAP Help — Introduction of SAP Fiori during an SAP S/4HANA Conversion：<a href="https://help.sap.com/doc/9bd4f94160354d919acac1e7253c646c/1.0/en-US/FIORI_CONV.pdf">help.sap.com</a></li>
+<li>SAP Help — Downtime-Optimized Conversion Guide（物料账限制）：<a href="https://help.sap.com/doc/edcc63d92ac846b19071559be024ce0d/docsum20.25/en-US/doconv_sum20_s4hana.pdf">help.sap.com</a></li>
+<li>SAP Help — Upgrade Guide S/4HANA Cloud Private Edition 2023（简化项目录）：<a href="https://help.sap.com/doc/49908826699d4fcab6fe550bed34ac8f/2023/en-US/UPGR_PE2023.pdf">help.sap.com</a></li>
+<li>SAP Help — Releasing Standard Cost Estimates：<a href="https://help.sap.com/erp_sfi_addon10/helpdata/en/7e/cb88ca43a311d189ee0000e81ddfac/content.htm">help.sap.com</a></li>
+<li>SAP Help — Marking Standard Cost Estimates：<a href="https://help.sap.com/erp_sfi_addon10/helpdata/en/7e/cb888943a311d189ee0000e81ddfac/content.htm">help.sap.com</a></li>
+<li>SAP Help — Price Fields and Valuation Data：<a href="https://help.sap.com/docs/SAP_ERP/92419cca24534eaebb91b731261d911a/9c94d7531a4d414de10000000a174cb4.html">help.sap.com</a></li>
+<li>SAP Community（SAP 官方博客）— What you should know about controlling in SAP S/4HANA Part 1：<a href="https://community.sap.com:443/t5/enterprise-resource-planning-blog-posts-by-sap/what-you-should-know-about-controlling-in-sap-s-4hana-part-1/bc-p/13443889">community.sap.com</a></li>
+<li>SAP Community（SAP 官方博客）— Controlling in S/4HANA Part 2（计划/ACDOCP）：<a href="https://community.sap.com/t5/enterprise-resource-planning-blog-posts-by-sap/what-you-should-know-about-controlling-in-sap-s-4hana-part-2/ba-p/13473973">community.sap.com</a></li>
+<li>SAP Community（SAP 官方博客）— Actual Costing in SAP S/4HANA Cloud Public Edition：<a href="https://community.sap.com/t5/enterprise-resource-planning-blog-posts-by-sap/actual-costing-in-sap-s-4hana-cloud-public-edition/ba-p/14199071">community.sap.com</a></li>
+<li>SAP Community（SAP 官方博客）— Allocations &amp; Universal Allocation：<a href="https://community.sap.com/t5/enterprise-resource-planning-blogs-by-sap/allocations-universal-allocation/bc-p/13507408">community.sap.com</a></li>
+<li>SAP Community（SAP 官方博客）— Efficiently Splitting the Cost of Goods Sold：<a href="https://community.sap.com/t5/enterprise-resource-planning-blogs-by-sap/efficiently-splitting-the-cost-of-goods-sold-with-sap-s-4hana-cloud-public/ba-p/13562167">community.sap.com</a></li>
+<li>SAP Community（SAP 官方博客）— Product Costing 集成：<a href="https://community.sap.com/t5/enterprise-resource-planning-blog-posts-by-sap/product-costing-across-sap-s-4hana-cloud-public-edition-integration-with/ba-p/14528247">community.sap.com</a></li>
+<li>SAP Community — Profitability Analysis in SAP S/4HANA：<a href="https://community.sap.com:443/t5/enterprise-resource-planning-blogs-by-members/profitability-analysis-in-sap-s-4hana-and-subsequently-in-central-finance/ba-p/13403841">community.sap.com</a></li>
+<li>SAP Community — Margin Analysis (CO-PA) in SAP S/4HANA：<a href="https://community.sap.com/t5/enterprise-resource-planning-blog-posts-by-members/margin-analysis-co-pa-in-sap-s-4hana/ba-p/13547660">community.sap.com</a></li>
+<li>SAP Community — COGS Split 1809 增强：<a href="https://community.sap.com/t5/enterprise-resource-planning-blogs-by-members/enhancements-in-splitting-the-cost-of-goods-sold-in-s-4hana-1809/ba-p/13389276">community.sap.com</a></li>
+<li>SAP Community — Margin Analysis 与 costing-based 并行实施：<a href="https://community.sap.com/t5/financial-management-blog-posts-by-members/s-4hana-margin-analysis-implementation-running-in-parallel-with-costing/ba-p/14531139">community.sap.com</a></li>
+</ol>
+<p>说明：本站为内部学习科普，内容整理自上述 SAP 官方文档与 SAP Community 博客；具体版本差异以 SAP Help Portal 对应版本文档与 Simplification Item Catalog 为准。标注「待官方来源核实」的内容在核实前不作为操作依据。</p>
+</footer>
+</body>
+</html>
