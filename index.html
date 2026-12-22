@@ -161,6 +161,33 @@ footer a{color:var(--blue)}
 <p class="src">来源：<a href="https://community.sap.com/t5/enterprise-resource-planning-blog-posts-by-sap/what-you-should-know-about-controlling-in-sap-s-4hana-part-2/ba-p/13473973">SAP Community（SAP 官方博客）：Controlling in S/4HANA Part 2</a></p>
 </div>
 </section>
+<section id="mo-close">
+<h2>五、实操 Guidance：Production Order（MO）清理与关闭</h2>
+<div class="card">
+<h3>标准路径：COHV 批量关闭</h3>
+<p>上线前清理存量 MO，常规单用 <b>COHV</b>（Mass Processing）批量执行 TECO / Close 即可：按工厂、订单类型、状态筛选，先 Test Run 看日志，再正式执行。关闭（CLSD）的前提条件缺一不可：订单状态为 REL 或 TECO；<b>订单余额为 0</b>；无未清采购申请/采购订单/承诺；无未处理的确认未来变更记录（future change records）。CLSD 后不能再过账确认与货物移动，订单不可更改（仅可撤销 CLSD、设置删除标记）。</p>
+<p class="src">来源：<a href="https://community.sap.com/t5/enterprise-resource-planning-q-a/clsd-of-production-orders/qaq-p/5292907">SAP Community：CLSD of production orders（CLSD 前提条件）</a></p>
+</div>
+<div class="card">
+<h3>报错 1：Order balance is not zero（最常见）</h3>
+<p>先看余额：CO03 → Goto → Costs → Balance。余额不为零说明成本还没结清，按月结顺序补跑：<b>KGI2/CO43</b> 制造费用 → <b>KKAX/KKAO</b> WIP → <b>KKS2/KKS1</b> 差异 → <b>KO88/CO88</b> 结算。结算后余额归零再回 COHV 关闭。注意：订单须先完成最终确认（CNF）与收货（DLV），或至少 TECO；TECO 可对未完工订单设置，CLSD 不行。</p>
+<p class="src">来源：<a href="https://community.sap.com/t5/enterprise-resource-planning-q-a/close-the-production-order/qaq-p/5364470">SAP Community：Close the Production order</a>；<a href="https://community.sap.com/t5/enterprise-resource-planning-q-a/settle-the-production-order/qaq-p/4759984">SAP Community：settle the production order</a></p>
+</div>
+<div class="card">
+<h3>报错 2：结算说「无金额可结」（KD213）但余额不为零</h3>
+<p>这是周期结算（PER 规则）的典型坑：以前期间有未结余额，本期余额为零，结算报 KD213、关闭报余额不为零。排查用报表 <b>COPCOBJ_REORGCHECK</b> 看未结余额在哪个期间；处理路径见 SAP Note 140672（以前期间成本的结算/冲销）与 2397593（跨年结算）。预防：新订单优先用 FUL 规则，或结算时选 Full Settlement 处理类型，让系统对未结余额直接报错。</p>
+<p class="src">来源：<a href="https://help.sap.com/docs/SUPPORT_CONTENT/ficontrolling/3361879068.html">SAP Help：Errors during Settlement</a></p>
+</div>
+<div class="card">
+<h3>报错 3：其他挡关闭的常见项</h3>
+<p>① COGI 有未清货物移动错误、COFC 有成本错误——先清错误再结算关闭。② 未处理 future change records 阻止删除标记/关闭——先处理确认变更记录。③ 检验批未完成（usage decision 未做）——完成检验周期或删除检验批。④ Open delivery item still exists（C2369）——有未清交货单，COHV 批量关闭同样会报，需先处理交货单。⑤ 集体订单中下级订单关不了，上级也关不了——从最下级逐个排查。</p>
+<p class="src">来源：<a href="https://community.sap.com/t5/enterprise-resource-planning-q-a/closing-of-order/qaq-p/9771652">SAP Community：Closing of order</a>；<a href="https://userapps.support.sap.com/sap/support/knowledge/en/2484130">SAP Knowledge Base 2484130（C2369）</a></p>
+</div>
+<div class="card">
+<h3>清理节奏建议</h3>
+<p>先 COHV 批量关能关的（Test Run 分流），失败清单按报错类型分组：余额类走月结四步、错误记录类清 COGI/COFC、检验/交货类找 QM/物流。余额类若涉及已关期间或跨年，不要硬结，按 Note 140672/2397593 路径并留痕，上线切换前与 Central 确认口径。</p>
+</div>
+</section>
 </main>
 
 
