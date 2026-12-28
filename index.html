@@ -127,6 +127,13 @@ footer a{color:var(--blue)}
 <p class="src">来源：<a href="https://help.sap.com/docs/SUPPORT_CONTENT/fiaccounting/3361880806.html">SAP Help：Document Types and Number Range Objects in New GL</a>；<a href="http://help.sap.com/doc/d7bf6052e7d1ea5fe10000000a423f68/3.6/en-US/872f6152b82bf35fe10000000a423f68.html">SAP Help：Migration to SAP S/4HANA Finance</a></p>
 </div>
 <div class="card">
+<h3><span class="tag">FI-AA · 2026-12-28 新增</span>资产会计：新资产会计是 S/4 唯一方案</h3>
+<p><b>ECC 做法：</b>经典资产会计（Classic Asset Accounting）与新资产会计可并存选择；资产行项目与汇总存于 ANEK、ANEP、ANEA、ANLP、ANLC 等表，与总账分散存储、需定期对账；资产购置成本（APC）变动可按期汇总过账到总账。</p>
+<p><b>S/4 做法：</b>新资产会计（New Asset Accounting）是 S/4HANA 中唯一的资产会计方案，经典资产会计不再提供。资产实际数据改存统一日记账 ACDOCA（ANEK 数据存 BKPF），原资产表被同名视图替代，总账与资产会计共用一本账、无冗余数据存储。全部 APC 变动实时（立即）过账到总账，周期性 APC 过账不再支持。平行估价下，系统实时过账各估价（会计准则）的实际值，每个估价生成独立凭证。</p>
+<p><b>折旧过账的变化（成本会计最相关）：</b>计划折旧在主数据变更与资产过账时即计算并更新（AFAR 重新计算），折旧运行 AFAB 采用已计划的资产价值过账，凭证在资产层级更新到财务会计；新折旧程序不再需要指定运行类型（系统自动识别首次/重复运行），平滑（smoothing）方法不再支持。资产在主记录中分配到唯一成本中心，折旧与利息过账到该成本中心——资产主数据里的成本中心分配因此直接决定折旧进哪个成本中心，迁移前应核对。</p>
+<p class="src">来源：<a href="https://help.sap.com/doc/saphelp_sfin200/2.5/en-US/f5/fde15459e0713be10000000a44176d/content.htm?no_cache=true">SAP Help：FI-AA (New): Functions（APC 实时过账、AFAR/AFAB、运行类型与平滑）</a>；<a href="https://help.sap.com/doc/d7bf6052e7d1ea5fe10000000a423f68/3.6/en-US/872f6152b82bf35fe10000000a423f68.html">SAP Help：Migration to SAP S/4HANA Finance（ACDOCA 含 FI-AA 行项目、资产表被视图替代）</a>；<a href="https://community.sap.com/t5/enterprise-resource-planning-blogs-by-sap/s-4hana-new-asset-accounting-considering-key-aspects/bc-p/13337990/highlight/true">SAP Community（SAP 官方博客）：S/4HANA New Asset Accounting（经典资产会计不再提供、数据结构变化）</a>；<a href="https://help.sap.com/docs/SAP_S4HANA_CLOUD/3e5fcf2c768746049b5627bd5a42f720/592b3250326543f7bbceba6ae91fc061.html">SAP Help：Asset Accounting（过账记入统一日记账、平行估价实时过账）</a>；<a href="https://help.sap.com/docs/SAP_ERP/b350210eef6443b6bb3a155840ff905c/b73cde531ed3424de10000000a174cb4.html">SAP Help：Assignment to Cost Center and Profit Center（资产分配唯一成本中心、折旧过账）</a></p>
+</div>
+<div class="card">
 <h3>MM：MATDOC 与业务伙伴</h3>
 <p>库存管理数据模型简化：物料凭证头与行项目合并进单表 MATDOC，库存数量实时计算；供应商主数据统一走业务伙伴（BP），迁移前所有客户与供应商（含带删除标记的）都必须经 CVI 转换为业务伙伴。</p>
 <p class="src">来源：<a href="https://help.sap.com/doc/pdfe68bfa55e988410ee10000000a441470/1511%20002/en-US/CONV_OP1511_FPS02.pdf">SAP Help：Conversion Guide 1511 FPS02</a>；<a href="https://help.sap.com/doc/f2ca09fbcb444d0c906dedacc1775288/1610/en-US/loiocef3a8570239a30be10000000a44147b.pdf">SAP Help：Business Partner Conversion Activities</a></p>
@@ -226,6 +233,9 @@ footer a{color:var(--blue)}
 <li>SAP Community — Margin Analysis (CO-PA) in SAP S/4HANA：<a href="https://community.sap.com/t5/enterprise-resource-planning-blog-posts-by-members/margin-analysis-co-pa-in-sap-s-4hana/ba-p/13547660">community.sap.com</a></li>
 <li>SAP Community — COGS Split 1809 增强：<a href="https://community.sap.com/t5/enterprise-resource-planning-blogs-by-members/enhancements-in-splitting-the-cost-of-goods-sold-in-s-4hana-1809/ba-p/13389276">community.sap.com</a></li>
 <li>SAP Community — Margin Analysis 与 costing-based 并行实施：<a href="https://community.sap.com/t5/financial-management-blog-posts-by-members/s-4hana-margin-analysis-implementation-running-in-parallel-with-costing/ba-p/14531139">community.sap.com</a></li>
+<li>SAP Help — FI-AA (New): Functions（2026-12-28 新增）：<a href="https://help.sap.com/doc/saphelp_sfin200/2.5/en-US/f5/fde15459e0713be10000000a44176d/content.htm?no_cache=true">help.sap.com</a></li>
+<li>SAP Community（SAP 官方博客）— S/4HANA New Asset Accounting（2026-12-28 新增）：<a href="https://community.sap.com/t5/enterprise-resource-planning-blogs-by-sap/s-4hana-new-asset-accounting-considering-key-aspects/bc-p/13337990/highlight/true">community.sap.com</a></li>
+<li>SAP Help — Asset Accounting / Assignment to Cost Center and Profit Center（2026-12-28 新增）：<a href="https://help.sap.com/docs/SAP_S4HANA_CLOUD/3e5fcf2c768746049b5627bd5a42f720/592b3250326543f7bbceba6ae91fc061.html">help.sap.com</a>；<a href="https://help.sap.com/docs/SAP_ERP/b350210eef6443b6bb3a155840ff905c/b73cde531ed3424de10000000a174cb4.html">help.sap.com</a></li>
 </ol>
 <p>说明：本站为内部学习科普，内容整理自上述 SAP 官方文档与 SAP Community 博客；具体版本差异以 SAP Help Portal 对应版本文档与 Simplification Item Catalog 为准。标注「待官方来源核实」的内容在核实前不作为操作依据。</p>
 </footer>
